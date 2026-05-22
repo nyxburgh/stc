@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Collegiate Chronicle | Archives</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Special+Elite&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --paper-cream: #f4f1e8;
+            --paper-aged: #e8e0d0;
+            --ink-brown: #3d2914;
+            --ink-faded: #6b5b45;
+            --college-primary: #8b2635;
+            --college-secondary: #c9a961;
+            --shadow-warm: rgba(61, 41, 20, 0.15);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Libre Baskerville', Georgia, serif;
+            background-color: var(--paper-cream);
+            background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' /%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23noise)' opacity='0.08'/%3E%3C/svg%3E");
+            color: var(--ink-brown);
+            line-height: 1.6;
+        }
+
+        .archive-header {
+            background: linear-gradient(to bottom, var(--paper-aged) 0%, var(--paper-cream) 100%);
+            border-bottom: 3px double var(--ink-brown);
+            padding: 3rem 1rem 2rem;
+            text-align: center;
+            box-shadow: 0 2px 10px var(--shadow-warm);
+        }
+
+        .seal {
+            width: 80px; height: 80px;
+            background: var(--college-primary);
+            border-radius: 50%;
+            margin: 0 auto 1rem;
+            display: flex; align-items: center; justify-content: center;
+            border: 3px solid var(--college-secondary);
+            color: var(--college-secondary);
+            font-family: 'Playfair Display', serif;
+            font-size: 2rem; font-weight: 900;
+        }
+
+        h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+        }
+
+        .era-nav {
+            background: var(--paper-aged);
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--ink-faded);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 5px var(--shadow-warm);
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 3rem 1.5rem;
+        }
+
+        .magazine-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 3rem;
+            margin-top: 2rem;
+        }
+
+        .magazine-card {
+            background: var(--paper-cream);
+            border: 1px solid var(--ink-faded);
+            padding: 1.5rem;
+            position: relative;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            box-shadow: 2px 2px 0 var(--paper-aged), 4px 4px 0 var(--ink-faded);
+            text-decoration: none;
+            color: inherit;
+            display: block;
+        }
+
+        .magazine-card:hover {
+            transform: translateY(-5px) rotate(1deg);
+            box-shadow: 4px 4px 0 var(--paper-aged), 6px 6px 0 var(--ink-faded), 0 10px 20px var(--shadow-warm);
+        }
+
+        .cover-frame {
+            background: var(--paper-aged);
+            border: 1px solid var(--ink-faded);
+            padding: 0.5rem;
+            margin-bottom: 1rem;
+            aspect-ratio: 3/4;
+            overflow: hidden;
+        }
+
+        .cover-image {
+            width: 100%; height: 100%;
+            object-fit: cover;
+            filter: sepia(0.6) contrast(1.1);
+        }
+
+        .issue-meta {
+            font-family: 'Special Elite', monospace;
+            font-size: 0.75rem;
+            color: var(--college-primary);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 0.5rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .issue-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .issue-excerpt {
+            font-size: 0.9rem;
+            color: var(--ink-faded);
+            margin-bottom: 1rem;
+        }
+
+        .read-btn {
+            display: inline-block;
+            font-family: 'Special Elite', monospace;
+            font-size: 0.8rem;
+            color: var(--college-primary);
+            border: 1px solid var(--college-primary);
+            padding: 0.5rem 1rem;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            width: 100%;
+            text-align: center;
+        }
+
+        .read-btn:hover {
+            background: var(--college-primary);
+            color: var(--paper-cream);
+        }
+
+        @media (max-width: 768px) {
+            .magazine-grid { grid-template-columns: 1fr; gap: 2rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="archive-header">
+        <div class="seal">C</div>
+        <h1>The Collegiate Chronicle</h1>
+        <div class="subtitle" style="font-family: 'Special Elite', monospace; font-size: 0.9rem; color: var(--ink-faded); letter-spacing: 3px; text-transform: uppercase; border-top: 1px solid var(--ink-faded); border-bottom: 1px solid var(--ink-faded); display: inline-block; padding: 0.5rem 2rem; margin-top: 1rem;">Archives & Ancient Publications</div>
+    </header>
+
+    <main class="container">
+        <div class="ornament" style="text-align: center; margin: 2rem 0; color: var(--college-primary); font-size: 1.5rem; letter-spacing: 10px;">❦ ❦ ❦</div>
+        
+        <div class="magazine-grid" id="magazineGrid">
+            <!-- Cards generated by JS -->
+        </div>
+    </main>
+
+    <script>
+        // Magazine Data - Links to reader.html with ID parameter
+        const magazines = [
+            {
+                id: 1,
+                era: '1890s',
+                date: 'October 1894',
+                title: 'The Academic Review',
+                excerpt: 'Inaugural issue featuring treatises on classical literature and the emerging sciences.',
+                cover: 'https://images.unsplash.com/photo-1505664194779-8beaceb93744?w=400&h=600&fit=crop',
+                pdfUrl: 'assets/pdfs/1894-review.pdf' // Your PDF path here
+            },
+            {
+                id: 2,
+                era: '1920s',
+                date: 'March 1923',
+                title: 'The Jazz Age Gazette',
+                excerpt: 'Student perspectives on the roaring twenties and campus jazz ensembles.',
+                cover: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&h=600&fit=crop',
+                pdfUrl: 'assets/pdfs/1923-jazz.pdf'
+            },
+            {
+                id: 3,
+                era: '1940s',
+                date: 'November 1942',
+                title: 'The War Years',
+                excerpt: 'Letters from alumni serving abroad and campus adjustments during wartime.',
+                cover: 'https://images.unsplash.com/photo-1580130732478-7f14b346c7c6?w=400&h=600&fit=crop',
+                pdfUrl: 'assets/pdfs/1942-war.pdf'
+            },
+            {
+                id: 4,
+                era: '1960s',
+                date: 'May 1968',
+                title: 'The Free Voice',
+                excerpt: 'Revolutionary ideas and campus activism. Articles on civil rights and educational reform.',
+                cover: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=400&h=600&fit=crop',
+                pdfUrl: 'assets/pdfs/1968-free.pdf'
+            }
+        ];
+
+        // Render Gallery - Links to new reader page
+        const grid = document.getElementById('magazineGrid');
+        magazines.forEach(mag => {
+            const card = document.createElement('a');
+            card.className = 'magazine-card';
+            card.href = `reader.html?id=${mag.id}`;
+            card.innerHTML = `
+                <div class="issue-meta">
+                    <span>${mag.date}</span>
+                    <span>${mag.era}</span>
+                </div>
+                <div class="cover-frame">
+                    <img src="${mag.cover}" alt="${mag.title}" class="cover-image">
+                </div>
+                <h3 class="issue-title">${mag.title}</h3>
+                <p class="issue-excerpt">${mag.excerpt}</p>
+                <div class="read-btn">Open in Book Reader →</div>
+            `;
+            grid.appendChild(card);
+        });
+    </script>
+</body>
+</html>

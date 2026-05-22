@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reading Archive | Collegiate Chronicle</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Special+Elite&family=Libre+Baskerville:ital@0;1&display=swap" rel="stylesheet">
+    
+    <!-- PageFlip -->
+    <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/page-flip.browser.min.js"></script>
+    
+    <!-- PDF.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <style>
+        :root {
+            --paper-cream: #f4f1e8;
+            --paper-aged: #e8e0d0;
+            --ink-brown: #3d2914;
+            --college-primary: #8b2635;
+            --college-secondary: #c9a961;
+            --leather-dark: #2c1810;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Libre Baskerville', Georgia, serif;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2c1810 100%);
+            min-height: 100vh;
+            color: var(--paper-cream);
+            overflow-x: hidden;
+        }
+
+        .reader-header {
+            background: var(--leather-dark);
+            border-bottom: 3px solid var(--college-secondary);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .back-link {
+            font-family: 'Special Elite', monospace;
+            color: var(--college-secondary);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .back-link:hover { color: var(--paper-cream); }
+
+        .book-info { text-align: center; flex: 1; min-width: 200px; }
+        .book-title { font-family: 'Playfair Display'; font-size: 1.5rem; color: var(--paper-cream); }
+        .book-meta { font-family: 'Special Elite'; font-size: 0.8rem; color: var(--college-secondary); }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .control-btn {
+            background: transparent;
+            border: 1px solid var(--college-secondary);
+            color: var(--college-secondary);
+            padding: 0.5rem 1rem;
+            font-family: 'Special Elite', monospace;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .control-btn:hover:not(:disabled) {
+            background: var(--college-secondary);
+            color: var(--leather-dark);
+        }
+
+        .control-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .page-input {
+            font-family: 'Special Elite', monospace;
+            background: var(--paper-cream);
+            border: 1px solid var(--college-secondary);
+            color: var(--ink-brown);
+            padding: 0.5rem;
+            width: 60px;
+            text-align: center;
+        }
+
+        .download-btn {
+            background: var(--college-primary);
+            color: var(--paper-cream);
+            border: none;
+            padding: 0.5rem 1rem;
+            font-family: 'Special Elite', monospace;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        /* Enhanced Loader with Progress */
+        .loader {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 2000;
+            background: rgba(44, 24, 16, 0.95);
+            padding: 3rem;
+            border: 2px solid var(--college-secondary);
+            border-radius: 8px;
+            max-width: 90%;
+            width: 400px;
+        }
+
+        .loader-spinner {
+            width: 60px; height: 60px;
+            border: 4px solid var(--college-secondary);
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1.5rem;
+        }
+
+        .loader-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+            color: var(--college-secondary);
+        }
+
+        .loader-text {
+            font-family: 'Special Elite', monospace;
+            color: var(--paper-cream);
+            margin-bottom: 0.5rem;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 4px;
+            background: rgba(201, 169, 97, 0.2);
+            margin-top: 1rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--college-secondary);
+            transition: width 0.3s ease;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .error-box {
+            border: 2px solid var(--college-primary);
+            padding: 2rem;
+            margin-top: 1rem;
+            color: #ff9999;
+            font-size: 0.9rem;
+        }
+
+        .error-box button {
+            margin-top: 1rem;
+            padding: 0.5rem 1rem;
+            background: var(--college-primary);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-family: 'Special Elite', monospace;
+        }
+
+        .book-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: calc(100vh - 200px);
+            padding: 2rem;
+        }
+
+        #book {
+            background: transparent;
+            display: none; /* Hidden until loaded */
+        }
+
+        .page {
+            background: var(--paper-cream);
+            color: var(--ink-brown);
+            border: 1px solid #d4d4d4;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .page-content {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 40px;
+            font-size: 14px;
+            line-height: 1.8;
+            background: 
+                linear-gradient(to right, rgba(0,0,0,0.03) 0%, transparent 5%, transparent 95%, rgba(0,0,0,0.03) 100%),
+                var(--paper-cream);
+            position: relative;
+        }
+
+        /* Paper texture overlay */
+        .page-content::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+            pointer-events: none;
+        }
+
+        .page-number {
+            position: absolute;
+            bottom: 20px;
+            font-family: 'Special Elite', monospace;
+            font-size: 0.8rem;
+            color: var(--ink-brown);
+            opacity: 0.6;
+        }
+
+        .page:nth-child(odd) .page-number { right: 40px; }
+        .page:nth-child(even) .page-number { left: 40px; }
+
+        .page-cover {
+            background: linear-gradient(135deg, var(--college-primary) 0%, #5a1a22 100%) !important;
+            color: var(--college-secondary) !important;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            border: 2px solid var(--college-secondary);
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.5);
+        }
+
+        .cover-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 2rem;
+            margin-bottom: 1rem;
+            border-bottom: 2px solid var(--college-secondary);
+            padding-bottom: 1rem;
+            max-width: 80%;
+        }
+
+        /* PDF Content specific */
+        .pdf-page-image {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: white;
+        }
+
+        .loading-page {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Special Elite', monospace;
+            color: var(--ink-faded);
+        }
+
+        /* Mobile */
+        @media (max-width: 768px) {
+            .reader-header { flex-direction: column; text-align: center; }
+            .loader { width: 90%; padding: 2rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="reader-header">
+        <a href="index.html" class="back-link">← Back to Archives</a>
+        
+        <div class="book-info">
+            <div class="book-title" id="bookTitle">Loading...</div>
+            <div class="book-meta" id="bookMeta">Preparing volume...</div>
+        </div>
+        
+        <div class="controls">
+            <button class="control-btn" id="btnPrev" onclick="prevPage()" disabled>← Prev</button>
+            <span style="font-family: 'Special Elite', monospace; color: var(--college-secondary);">
+                <input type="number" class="page-input" id="pageInput" value="1" min="1" onchange="jumpToPage(this.value)"> 
+                / <span id="totalPages">-</span>
+            </span>
+            <button class="control-btn" id="btnNext" onclick="nextPage()" disabled>Next →</button>
+            <a href="#" class="download-btn" id="downloadBtn" download>↓ PDF</a>
+        </div>
+    </header>
+
+    <div class="loader" id="loader">
+        <div class="loader-spinner"></div>
+        <div class="loader-title">Retrieving Archive</div>
+        <div class="loader-text" id="loaderText">Initializing reader...</div>
+        <div class="progress-bar" id="progressBar" style="display: none;">
+            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+        </div>
+        <div id="errorContainer"></div>
+    </div>
+
+    <div class="book-container">
+        <div id="book"></div>
+    </div>
+
+    <script>
+        // Magazine Database
+        const magazines = [
+            {
+                id: 1,
+                era: '1890s',
+                date: 'October 1894',
+                title: 'The Academic Review',
+                pdfUrl: './assets/pdfs/mducenter.pdf', // Ensure this path is correct relative to reader.html
+                content: ["The autumn of 1894 marks a pivotal moment...", "Within these pages...", "Professor Abernathy contributes..."]
+            },
+            {
+                id: 2,
+                era: '1920s',
+                date: 'March 1923',
+                title: 'The Jazz Age Gazette',
+                pdfUrl: './assets/pdfs/1923-jazz.pdf',
+                content: ["The bells of change ring clear...", "In their place..."]
+            }
+        ];
+
+        let flipBook;
+        let pdfDocument = null;
+        let currentPage = 0;
+        let totalPages = 0;
+        let isLoading = true;
+
+        // Get ID from URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const id = parseInt(urlParams.get('id'));
+        const currentMagazine = magazines.find(m => m.id === id) || magazines[0];
+
+        // Update header
+        document.getElementById('bookTitle').textContent = currentMagazine.title;
+        document.getElementById('bookMeta').textContent = `${currentMagazine.date} • ${currentMagazine.era}`;
+        document.getElementById('downloadBtn').href = currentMagazine.pdfUrl;
+
+        // Initialize PDF.js
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        async function initBook() {
+            const loaderText = document.getElementById('loaderText');
+            const errorContainer = document.getElementById('errorContainer');
+            
+            try {
+                // 1. Try to load PDF
+                loaderText.textContent = 'Downloading PDF...';
+                console.log('Attempting to load:', currentMagazine.pdfUrl);
+                
+                const loadingTask = pdfjsLib.getDocument({
+                    url: currentMagazine.pdfUrl,
+                    cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
+                    cMapPacked: true
+                });
+                
+                // Add progress callback
+                loadingTask.onProgress = (progress) => {
+                    if (progress.total) {
+                        const percent = (progress.loaded / progress.total) * 100;
+                        loaderText.textContent = `Downloading PDF... ${Math.round(percent)}%`;
+                    }
+                };
+
+                pdfDocument = await loadingTask.promise;
+                totalPages = pdfDocument.numPages;
+                
+                console.log('PDF loaded successfully. Pages:', totalPages);
+                
+                // 2. Create book structure
+                document.getElementById('totalPages').textContent = totalPages;
+                document.getElementById('progressBar').style.display = 'block';
+                
+                // Create pages array (placeholders first for speed)
+                const pages = [];
+                
+                // Front Cover
+                pages.push(createCoverPage(true));
+                
+                // Content pages (initially empty/loading)
+                for (let i = 1; i <= totalPages; i++) {
+                    pages.push(createPlaceholderPage(i));
+                }
+                
+                // Back Cover
+                pages.push(createCoverPage(false));
+                
+                // 3. Initialize flipbook
+                initializeFlipbook(pages);
+                
+                // 4. Render pages progressively
+                await renderPagesProgressively();
+                
+                // 5. Hide loader
+                document.getElementById('loader').classList.add('hidden');
+                document.getElementById('book').style.display = 'block';
+                document.getElementById('btnPrev').disabled = false;
+                document.getElementById('btnNext').disabled = false;
+                isLoading = false;
+                
+            } catch (error) {
+                console.error('PDF Error:', error);
+                
+                // Show detailed error
+                let errorMsg = 'Failed to load PDF.';
+                if (error.message.includes('404')) {
+                    errorMsg = 'PDF file not found. Check the file path: ' + currentMagazine.pdfUrl;
+                } else if (error.message.includes('network') || error.name === 'NetworkError') {
+                    errorMsg = 'Network error. If testing locally (file://), use a local server (Live Server/Vite) instead.';
+                } else if (error.message.includes('CORS')) {
+                    errorMsg = 'CORS Policy Block. The PDF must be on the same domain or have proper headers.';
+                } else {
+                    errorMsg = error.message;
+                }
+                
+                errorContainer.innerHTML = `
+                    <div class="error-box">
+                        <strong>Archive Error:</strong><br>
+                        ${errorMsg}<br><br>
+                        <em>Loading text fallback version...</em>
+                        <button onclick="loadFallback()">Load Text Version</button>
+                    </div>
+                `;
+                
+                // Auto-fallback after 3 seconds
+                setTimeout(() => {
+                    if (document.getElementById('loader').style.display !== 'none') {
+                        loadFallback();
+                    }
+                }, 3000);
+            }
+        }
+
+        function createCoverPage(isFront) {
+            const div = document.createElement('div');
+            div.className = 'page page-cover';
+            if (isFront) {
+                div.innerHTML = `
+                    <div style="border: 2px solid var(--college-secondary); padding: 3rem; width: 80%;">
+                        <div style="font-size: 0.8rem; margin-bottom: 2rem; letter-spacing: 4px;">ARCHIVES</div>
+                        <div class="cover-title">${currentMagazine.title}</div>
+                        <div class="cover-date">${currentMagazine.date}</div>
+                        <div style="margin-top: 3rem; font-size: 0.7rem; opacity: 0.8;">
+                            THE COLLEGIATE CHRONICLE<br>
+                            <span style="font-size: 0.6rem;">EST. 1892</span>
+                        </div>
+                    </div>
+                `;
+            } else {
+                div.innerHTML = `
+                    <div style="font-size: 0.8rem; opacity: 0.6; text-align: center;">
+                        <div style="border-top: 1px solid var(--college-secondary); padding-top: 2rem; margin-top: 2rem;">
+                            END OF VOLUME<br>
+                            <span style="font-size: 0.6rem; margin-top: 1rem; display: block;">
+                                Digital Archive • ${new Date().getFullYear()}
+                            </span>
+                        </div>
+                    </div>
+                `;
+            }
+            return div;
+        }
+
+        function createPlaceholderPage(pageNum) {
+            const div = document.createElement('div');
+            div.className = 'page';
+            div.dataset.pageNum = pageNum;
+            div.innerHTML = `
+                <div class="page-content loading-page">
+                    <div>
+                        <div style="font-size: 2rem; margin-bottom: 1rem;">📄</div>
+                        <div>Loading page ${pageNum}...</div>
+                    </div>
+                </div>
+                <div class="page-number">${pageNum}</div>
+            `;
+            return div;
+        }
+
+        async function renderPagesProgressively() {
+            const total = pdfDocument.numPages;
+            
+            for (let i = 1; i <= total; i++) {
+                // Update progress
+                const percent = (i / total) * 100;
+                document.getElementById('progressFill').style.width = percent + '%';
+                document.getElementById('loaderText').textContent = `Rendering page ${i} of ${total}...`;
+                
+                try {
+                    const page = await pdfDocument.getPage(i);
+                    const scale = 1.5;
+                    const viewport = page.getViewport({ scale });
+                    
+                    const canvas = document.createElement('canvas');
+                    const context = canvas.getContext('2d');
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    
+                    await page.render({
+                        canvasContext: context,
+                        viewport: viewport
+                    }).promise;
+                    
+                    // Replace placeholder with actual content
+                    const pageDiv = document.querySelector(`[data-page-num="${i}"]`);
+                    if (pageDiv) {
+                        pageDiv.innerHTML = `
+                            <div class="page-content" style="padding: 0;">
+                                <img src="${canvas.toDataURL()}" class="pdf-page-image" alt="Page ${i}">
+                            </div>
+                            <div class="page-number">${i}</div>
+                        `;
+                    }
+                    
+                    // Small delay to prevent UI blocking
+                    if (i % 5 === 0) await new Promise(r => setTimeout(r, 50));
+                    
+                } catch (err) {
+                    console.error(`Error rendering page ${i}:`, err);
+                }
+            }
+            
+            document.getElementById('loaderText').textContent = 'Complete!';
+        }
+
+        function loadFallback() {
+            console.log('Loading fallback content');
+            document.getElementById('errorContainer').innerHTML = '<em>Loading text version...</em>';
+            
+            const pages = [createCoverPage(true)];
+            
+            // Add text content pages
+            currentMagazine.content.forEach((text, idx) => {
+                const div = document.createElement('div');
+                div.className = 'page';
+                div.innerHTML = `
+                    <div class="page-content">
+                        <h2 style="font-family: Playfair Display; margin-bottom: 1rem; color: var(--college-primary); border-bottom: 1px solid var(--college-primary); padding-bottom: 0.5rem;">
+                            ${idx === 0 ? currentMagazine.title : ''}
+                        </h2>
+                        <p style="text-indent: 2em; margin-bottom: 1em; text-align: justify;">
+                            ${text}
+                        </p>
+                        ${idx === 0 ? `<div style="margin-top: 2rem; font-style: italic; color: var(--ink-faded); font-size: 0.9rem;">${currentMagazine.date}</div>` : ''}
+                    </div>
+                    <div class="page-number">${idx + 1}</div>
+                `;
+                pages.push(div);
+            });
+            
+            pages.push(createCoverPage(false));
+            
+            initializeFlipbook(pages);
+            
+            document.getElementById('totalPages').textContent = currentMagazine.content.length;
+            document.getElementById('loader').classList.add('hidden');
+            document.getElementById('book').style.display = 'block';
+            document.getElementById('btnPrev').disabled = false;
+            document.getElementById('btnNext').disabled = false;
+        }
+
+        function initializeFlipbook(pageElements) {
+            const book = document.getElementById('book');
+            book.innerHTML = '';
+            pageElements.forEach(page => book.appendChild(page));
+            
+            const containerWidth = Math.min(window.innerWidth - 40, 1000);
+            const pageWidth = containerWidth / 2;
+            const pageHeight = pageWidth * 1.4; // A4 ratio
+            
+            flipBook = new St.PageFlip(book, {
+                width: pageWidth,
+                height: pageHeight,
+                size: "stretch",
+                minWidth: 315,
+                maxWidth: 1000,
+                minHeight: 400,
+                maxHeight: 1400,
+                maxShadowOpacity: 0.5,
+                showCover: true,
+                mobileScrollSupport: false,
+                usePortrait: true
+            });
+            
+            flipBook.on('flip', (e) => {
+                currentPage = e.data;
+                document.getElementById('pageInput').value = currentPage;
+            });
+            
+            // Update buttons state
+            updateControls();
+        }
+
+        function prevPage() {
+            if (flipBook) {
+                flipBook.flipPrev();
+                updateControls();
+            }
+        }
+
+        function nextPage() {
+            if (flipBook) {
+                flipBook.flipNext();
+                updateControls();
+            }
+        }
+
+        function jumpToPage(num) {
+            if (flipBook && !isLoading) {
+                const page = parseInt(num) - 1; // Convert to 0-index
+                flipBook.turnToPage(page);
+                updateControls();
+            }
+        }
+
+        function updateControls() {
+            if (!flipBook) return;
+            const current = flipBook.getCurrentPageIndex();
+            const total = flipBook.getPageCount();
+            
+            document.getElementById('btnPrev').disabled = current <= 0;
+            document.getElementById('btnNext').disabled = current >= total - 1;
+        }
+
+        // Keyboard nav
+        document.addEventListener('keydown', (e) => {
+            if (isLoading) return;
+            if (e.key === 'ArrowLeft') prevPage();
+            if (e.key === 'ArrowRight') nextPage();
+        });
+
+        // Start
+        window.addEventListener('load', initBook);
+        
+        // Handle resize
+        window.addEventListener('resize', () => {
+            if (flipBook) flipBook.update();
+        });
+    </script>
+</body>
+</html>

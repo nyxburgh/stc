@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Archive Reader | 3D Book View</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Special+Elite&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --paper: #f5f2e9;
+            --paper-dark: #e8e4d9;
+            --ink: #2c241b;
+            --leather: #4a1c1c;
+            --leather-dark: #2d0d0d;
+            --gold: #d4af37;
+        }
+
+        body {
+            font-family: 'Libre Baskerville', Georgia, serif;
+            background: radial-gradient(circle at center, #2a2520 0%, #0d0d0d 100%);
+            height: 100vh;
+            overflow: hidden;
+            color: var(--paper);
+        }
+
+        /* UI */
+        .ui-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            padding: 1.5rem 2rem;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.9), transparent);
+            pointer-events: none;
+        }
+
+        .ui-content {
+            max-width: 1600px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: auto;
+        }
+
+        .back-btn {
+            color: var(--gold);
+            text-decoration: none;
+            font-family: 'Special Elite', monospace;
+            font-size: 0.9rem;
+            transition: opacity 0.3s;
+        }
+
+        .back-btn:hover { opacity: 0.7; }
+
+        .book-info h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.6rem;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+
+        .meta {
+            font-family: 'Special Elite', monospace;
+            font-size: 0.8rem;
+            color: var(--gold);
+            text-align: center;
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .control-btn {
+            background: rgba(212, 175, 55, 0.15);
+            border: 1px solid var(--gold);
+            color: var(--gold);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: all 0.3s;
+        }
+
+        .control-btn:hover:not(:disabled) {
+            background: var(--gold);
+            color: #000;
+            transform: scale(1.1);
+        }
+
+        .control-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            border-color: #666;
+        }
+
+        .page-indicator {
+            font-family: 'Special Elite', monospace;
+            background: rgba(0,0,0,0.6);
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            font-size: 0.9rem;
+        }
+
+        .page-input {
+            width: 40px;
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid var(--gold);
+            color: var(--gold);
+            font-family: 'Special Elite', monospace;
+            text-align: center;
+        }
+
+        /* 3D Scene */
+        .scene {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            perspective: 2500px;
+        }
+
+        .book-container {
+            width: 85vw;
+            height: 85vh;
+            max-width: 1200px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.5s;
+        }
+
+        /* Covers */
+        .cover {
+            position: absolute;
+            width: 50%;
+            height: 100%;
+            background: linear-gradient(135deg, #6e2c2c, var(--leather) 40%, var(--leather-dark));
+            border: 2px solid rgba(212, 175, 55, 0.3);
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            backface-visibility: hidden;
+            z-index: 100;
+        }
+
+        .front-cover {
+            left: 0;
+            transform-origin: right;
+            transition: transform 0.8s cubic-bezier(0.645, 0.045, 0.355, 1);
+            z-index: 1000;
+            border-radius: 3px 0 0 3px;
+        }
+
+        .front-cover.open {
+            transform: rotateY(-170deg);
+        }
+
+        .back-cover {
+            right: 0;
+            border-radius: 0 3px 3px 0;
+            z-index: 50;
+        }
+
+        .spine {
+            position: absolute;
+            left: 50%;
+            top: 0;
+            width: 60px;
+            height: 100%;
+            background: linear-gradient(to right, var(--leather-dark), var(--leather), var(--leather-dark));
+            transform: translateX(-50%) translateZ(-30px);
+            z-index: 40;
+        }
+
+        /* Pages Area */
+        .pages-area {
+            position: absolute;
+            width: 96%;
+            height: 96%;
+            left: 2%;
+            top: 2%;
+            background: var(--paper);
+            border-radius: 2px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.1);
+        }
+
+        /* The actual pages */
+        .sheet {
+            position: absolute;
+            width: 48%;
+            height: 96%;
+            top: 2%;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.645, 0.045, 0.355, 1);
+            cursor: pointer;
+        }
+
+        .sheet.right {
+            right: 2%;
+            transform-origin: left center;
+            z-index: 10;
+        }
+
+        .sheet.left {
+            left: 2%;
+            transform-origin: right center;
+            transform: rotateY(180deg);
+            z-index: 5;
+        }
+
+        .sheet.turning-right {
+            animation: turnRight 0.6s forwards;
+        }
+
+        .sheet.turning-left {
+            animation: turnLeft 0.6s forwards;
+        }
+
+        @keyframes turnRight {
+            to { transform: rotateY(-180deg); }
+        }
+
+        @keyframes turnLeft {
+            to { transform: rotateY(0deg); }
+        }
+
+        .page {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            background: var(--paper);
+            overflow: hidden;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.03);
+        }
+
+        .page::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image: url("data:image/svg+xml,%3Csvg width='200' height='200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+            pointer-events: none;
+        }
+
+        .page-front {
+            z-index: 2;
+        }
+
+        .page-back {
+            transform: rotateY(180deg);
+            z-index: 1;
+        }
+
+        .page-content {
+            width: 100%;
+            height: 100%;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            overflow: auto;
+        }
+
+        .page-img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            background: white;
+        }
+
+        .page-num {
+            position: absolute;
+            bottom: 20px;
+            font-family: 'Special Elite', monospace;
+            font-size: 0.8rem;
+            color: var(--ink);
+            opacity: 0.6;
+        }
+
+        .page-front .page-num { right: 25px; }
+        .page-back .page-num { left: 25px; }
+
+        /* Cover Content */
+        .cover-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 2.5rem;
+            color: var(--gold);
+            border-bottom: 3px double var(--gold);
+            padding-bottom: 1rem;
+            margin-bottom: 1rem;
+            text-align: center;
+            max-width: 80%;
+        }
+
+        .cover-date {
+            font-family: 'Special Elite', monospace;
+            color: var(--gold);
+            font-size: 1.2rem;
+        }
+
+        .seal {
+            width: 90px;
+            height: 90px;
+            border: 3px solid var(--gold);
+            border-radius: 50%;
+            margin: 2rem 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: var(--gold);
+        }
+
+        .hint {
+            margin-top: auto;
+            font-family: 'Special Elite', monospace;
+            font-size: 0.8rem;
+            color: rgba(212,175,55,0.6);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse { 0%,100%{opacity:0.6} 50%{opacity:1} }
+
+        /* Loading */
+        .loader {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #0d0d0d;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.5s;
+        }
+
+        .loader.hidden { opacity: 0; pointer-events: none; }
+
+        .loader-text {
+            font-family: 'Special Elite', monospace;
+            color: var(--gold);
+            margin-top: 2rem;
+            font-size: 1.2rem;
+        }
+
+        .progress-bar {
+            width: 300px;
+            height: 3px;
+            background: rgba(212,175,55,0.2);
+            margin-top: 1rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--gold);
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        /* Click zones */
+        .click-zone {
+            position: fixed;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 100px;
+            height: 200px;
+            cursor: pointer;
+            z-index: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            color: rgba(255,255,255,0.1);
+            transition: all 0.3s;
+        }
+
+        .click-zone:hover {
+            color: var(--gold);
+            background: rgba(212,175,55,0.05);
+        }
+
+        .zone-prev { left: 0; }
+        .zone-next { right: 0; }
+
+        @media (max-width: 768px) {
+            .book-container { width: 95vw; height: 70vh; }
+            .cover-title { font-size: 1.5rem; }
+            .page-content { padding: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="loader" id="loader">
+        <div class="seal" style="border-color: var(--gold); color: var(--gold);">C</div>
+        <div class="loader-text">Retrieving Archive...</div>
+        <div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+    </div>
+
+    <div class="ui-layer">
+        <div class="ui-content">
+            <a href="index.html" class="back-btn">← Archives</a>
+            <div class="book-info">
+                <h1 id="bookTitle">Loading...</h1>
+                <div class="meta" id="bookMeta">...</div>
+            </div>
+            <div class="controls">
+                <button class="control-btn" onclick="prev()" id="btnPrev" disabled>‹</button>
+                <span class="page-indicator">
+                    <input type="number" class="page-input" id="pgInput" value="0" min="0" onchange="goTo(parseInt(this.value))"> / <span id="pgTotal">0</span>
+                </span>
+                <button class="control-btn" onclick="next()" id="btnNext" disabled>›</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="click-zone zone-prev" onclick="prev()">‹</div>
+    <div class="click-zone zone-next" onclick="next()">›</div>
+
+    <div class="scene">
+        <div class="book-container" id="book">
+            <div class="spine"></div>
+            
+            <div class="cover back-cover">
+                <div class="seal">C</div>
+                <div style="font-family: 'Special Elite'; font-size: 0.9rem; color: var(--gold); opacity: 0.8;">End of Volume</div>
+            </div>
+
+            <div class="pages-area" id="pagesArea"></div>
+
+            <div class="cover front-cover" id="frontCover" onclick="toggleCover()">
+                <div class="cover-title" id="cTitle">Archive</div>
+                <div class="cover-date" id="cDate">1894</div>
+                <div class="seal">C</div>
+                <div class="hint">Click to Open</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        
+        const urlParams = new URLSearchParams(window.location.search);
+        const bookId = parseInt(urlParams.get('id')) || 1;
+        
+        const books = {
+            1: { title: "The Academic Review", date: "October 1894", pdf: "./assets/pdfs/mducenter.pdf" },
+            2: { title: "The Jazz Age Gazette", date: "March 1923", pdf: "./assets/pdfs/1923-jazz.pdf" }
+        };
+        
+        const current = books[bookId] || books[1];
+        document.getElementById('bookTitle').textContent = current.title;
+        document.getElementById('bookMeta').textContent = current.date;
+        document.getElementById('cTitle').textContent = current.title;
+        document.getElementById('cDate').textContent = current.date.split(' ')[1] || current.date;
+
+        let pdfDoc = null;
+        let pages = []; // Array of {left: img/null, right: img/null}
+        let currentSpread = 0; // 0 = cover closed, 1 = cover open (showing first spread), etc.
+        let totalSpreads = 0;
+        let isCoverOpen = false;
+
+        async function init() {
+            try {
+                const loading = pdfjsLib.getDocument(current.pdf);
+                loading.onProgress = ({loaded,total}) => {
+                    if(total) document.getElementById('progFill').style.width = (loaded/total*100)+'%';
+                };
+                
+                pdfDoc = await loading.promise;
+                const total = pdfDoc.numPages;
+                
+                // Create spreads (2 pages per spread, except possibly last)
+                // Spread 0: Cover (handled separately)
+                // Spread 1: Pages 1-2 (1 on right, 2 on left after turn)
+                // Actually, let's do: when open, right side shows odd pages, left shows even
+                
+                pages = [];
+                for(let i=1; i<=total; i+=2) {
+                    const spread = {
+                        right: await renderPage(i),
+                        left: i+1 <= total ? await renderPage(i+1) : null,
+                        rightNum: i,
+                        leftNum: i+1 <= total ? i+1 : null
+                    };
+                    pages.push(spread);
+                }
+                
+                totalSpreads = pages.length;
+                document.getElementById('pgTotal').textContent = totalSpreads;
+                
+                buildBook();
+                
+                document.getElementById('loader').classList.add('hidden');
+                document.getElementById('btnNext').disabled = false;
+                
+            } catch(e) {
+                console.error(e);
+                alert('Error: ' + e.message);
+                buildFallback();
+            }
+        }
+
+        async function renderPage(num) {
+            try {
+                const page = await pdfDoc.getPage(num);
+                const viewport = page.getViewport({scale: 1.5});
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                await page.render({canvasContext: ctx, viewport: viewport}).promise;
+                return canvas.toDataURL('image/jpeg', 0.9);
+            } catch(e) {
+                return null;
+            }
+        }
+
+        function buildBook() {
+            const container = document.getElementById('pagesArea');
+            container.innerHTML = '';
+            
+            // Create sheets for each spread
+            // When currentSpread = 1, we show spread 0 (pages 1-2) with cover open
+            // Sheet 0: Contains spread 0 (right=page1, left=page2) - starts on right side
+            // When turned, it goes to left side showing page2 on left and page1 on back
+            
+            pages.forEach((spread, idx) => {
+                const sheet = document.createElement('div');
+                sheet.className = 'sheet right';
+                sheet.id = `sheet-${idx}`;
+                sheet.style.zIndex = 100 - idx; // Top sheets first
+                
+                // Front of sheet (facing right when on right side) = right page (odd)
+                // Back of sheet (facing left when turned) = left page (even)
+                
+                const front = document.createElement('div');
+                front.className = 'page page-front';
+                front.innerHTML = `
+                    <div class="page-content">
+                        ${spread.right ? `<img class="page-img" src="${spread.right}" alt="Page ${spread.rightNum}">` : '<div style="color:#999;">Empty</div>'}
+                    </div>
+                    <div class="page-num">${spread.rightNum}</div>
+                `;
+                
+                const back = document.createElement('div');
+                back.className = 'page page-back';
+                if(spread.left) {
+                    back.innerHTML = `
+                        <div class="page-content">
+                            <img class="page-img" src="${spread.left}" alt="Page ${spread.leftNum}">
+                        </div>
+                        <div class="page-num">${spread.leftNum}</div>
+                    `;
+                } else {
+                    // Last page if odd number - show blank or end page
+                    back.innerHTML = `
+                        <div class="page-content" style="background: var(--paper);">
+                            <div style="height:100%; display:flex; align-items:center; justify-content:center; color:#999; font-family:Special Elite;">
+                                End of Document
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                sheet.appendChild(front);
+                sheet.appendChild(back);
+                
+                // Click to turn this specific sheet
+                sheet.onclick = (e) => {
+                    if(sheet.classList.contains('right') && currentSpread === idx + 1) {
+                        next();
+                    } else if(sheet.classList.contains('left') && currentSpread === idx + 2) {
+                        prev();
+                    }
+                };
+                
+                container.appendChild(sheet);
+            });
+        }
+
+        function buildFallback() {
+            // Text fallback if PDF fails
+            pages = [
+                {right: null, left: null, rightNum: 1, leftNum: 2},
+                {right: null, left: null, rightNum: 3, leftNum: 4},
+                {right: null, left: null, rightNum: 5, leftNum: null}
+            ];
+            totalSpreads = 3;
+            buildBook();
+            document.getElementById('loader').classList.add('hidden');
+        }
+
+        function toggleCover() {
+            const cover = document.getElementById('frontCover');
+            isCoverOpen = !isCoverOpen;
+            
+            if(isCoverOpen) {
+                cover.classList.add('open');
+                currentSpread = 1;
+            } else {
+                cover.classList.remove('open');
+                currentSpread = 0;
+                // Reset all sheets to right
+                for(let i=0; i<totalSpreads; i++) {
+                    const sheet = document.getElementById(`sheet-${i}`);
+                    sheet.classList.remove('left', 'turning-left', 'turning-right');
+                    sheet.classList.add('right');
+                }
+            }
+            updateUI();
+        }
+
+        function next() {
+            if(currentSpread === 0) {
+                toggleCover();
+                return;
+            }
+            
+            if(currentSpread > totalSpreads) return;
+            
+            // Turn current sheet (spread-1) from right to left
+            const sheetIdx = currentSpread - 1;
+            const sheet = document.getElementById(`sheet-${sheetIdx}`);
+            
+            if(sheet) {
+                sheet.classList.remove('right');
+                sheet.classList.add('turning-right');
+                setTimeout(() => {
+                    sheet.classList.remove('turning-right');
+                    sheet.classList.add('left');
+                    // Update z-index so it's behind newer pages
+                    sheet.style.zIndex = sheetIdx;
+                }, 600);
+            }
+            
+            currentSpread++;
+            updateUI();
+        }
+
+        function prev() {
+            if(currentSpread === 0) return;
+            
+            if(currentSpread === 1) {
+                toggleCover();
+                return;
+            }
+            
+            // Return previous sheet to right
+            const sheetIdx = currentSpread - 2;
+            const sheet = document.getElementById(`sheet-${sheetIdx}`);
+            
+            if(sheet) {
+                sheet.classList.remove('left');
+                sheet.classList.add('turning-left');
+                setTimeout(() => {
+                    sheet.classList.remove('turning-left');
+                    sheet.classList.add('right');
+                    sheet.style.zIndex = 100 - sheetIdx;
+                }, 600);
+            }
+            
+            currentSpread--;
+            updateUI();
+        }
+
+        function goTo(n) {
+            // Clamp
+            if(n < 0) n = 0;
+            if(n > totalSpreads + 1) n = totalSpreads + 1;
+            
+            // Reset all
+            document.getElementById('frontCover').classList.remove('open');
+            isCoverOpen = false;
+            
+            for(let i=0; i<totalSpreads; i++) {
+                const s = document.getElementById(`sheet-${i}`);
+                s.classList.remove('left', 'turning-right', 'turning-left');
+                s.classList.add('right');
+                s.style.zIndex = 100 - i;
+            }
+            
+            currentSpread = 0;
+            
+            // Open cover if needed
+            if(n > 0) {
+                toggleCover();
+            }
+            
+            // Turn pages
+            for(let i=0; i<n-1 && i<totalSpreads; i++) {
+                setTimeout(() => next(), i*100);
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('pgInput').value = currentSpread;
+            document.getElementById('btnPrev').disabled = currentSpread === 0;
+            document.getElementById('btnNext').disabled = currentSpread > totalSpreads;
+        }
+
+        // Keyboard
+        document.addEventListener('keydown', (e) => {
+            if(e.key === 'ArrowRight' || e.key === ' ') next();
+            if(e.key === 'ArrowLeft') prev();
+        });
+
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>

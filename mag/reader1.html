@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reading Archive | Collegiate Chronicle</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Special+Elite&family=Libre+Baskerville:ital@0;1&display=swap" rel="stylesheet">
+    
+    <!-- PageFlip Library -->
+    <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/page-flip.browser.min.js"></script>
+    
+    <!-- PDF.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <style>
+        :root {
+            --paper-cream: #f4f1e8;
+            --paper-aged: #e8e0d0;
+            --ink-brown: #3d2914;
+            --college-primary: #8b2635;
+            --college-secondary: #c9a961;
+            --leather-dark: #2c1810;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Libre Baskerville', Georgia, serif;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2c1810 100%);
+            min-height: 100vh;
+            color: var(--paper-cream);
+            overflow-x: hidden;
+        }
+
+        /* Header / Control Bar */
+        .reader-header {
+            background: var(--leather-dark);
+            border-bottom: 3px solid var(--college-secondary);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .back-link {
+            font-family: 'Special Elite', monospace;
+            color: var(--college-secondary);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: color 0.3s;
+        }
+
+        .back-link:hover { color: var(--paper-cream); }
+
+        .book-info {
+            text-align: center;
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .book-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.5rem;
+            color: var(--paper-cream);
+            margin-bottom: 0.25rem;
+        }
+
+        .book-meta {
+            font-family: 'Special Elite', monospace;
+            font-size: 0.8rem;
+            color: var(--college-secondary);
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .page-input {
+            font-family: 'Special Elite', monospace;
+            background: var(--paper-cream);
+            border: 1px solid var(--college-secondary);
+            color: var(--ink-brown);
+            padding: 0.5rem;
+            width: 60px;
+            text-align: center;
+        }
+
+        .control-btn {
+            background: transparent;
+            border: 1px solid var(--college-secondary);
+            color: var(--college-secondary);
+            padding: 0.5rem 1rem;
+            font-family: 'Special Elite', monospace;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .control-btn:hover {
+            background: var(--college-secondary);
+            color: var(--leather-dark);
+        }
+
+        .download-btn {
+            background: var(--college-primary);
+            color: var(--paper-cream);
+            border: none;
+            padding: 0.5rem 1rem;
+            font-family: 'Special Elite', monospace;
+            text-decoration: none;
+            display: inline-block;
+            cursor: pointer;
+        }
+
+        /* Book Container */
+        .book-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: calc(100vh - 200px);
+            padding: 2rem;
+            position: relative;
+        }
+
+        #book {
+            background: #fff;
+            box-shadow: 
+                0 0 20px rgba(0,0,0,0.5),
+                0 0 40px rgba(0,0,0,0.3);
+            border-radius: 3px 8px 8px 3px;
+        }
+
+        .page {
+            background: var(--paper-cream);
+            color: var(--ink-brown);
+            border: 1px solid #d4d4d4;
+            overflow: hidden;
+        }
+
+        .page-content {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 40px;
+            font-size: 16px;
+            line-height: 1.8;
+            background-image: 
+                linear-gradient(to right, rgba(0,0,0,0.02) 0%, transparent 5%, transparent 95%, rgba(0,0,0,0.02) 100%),
+                url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' /%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+        }
+
+        .page-number {
+            position: absolute;
+            bottom: 20px;
+            font-family: 'Special Elite', monospace;
+            font-size: 0.8rem;
+            color: var(--ink-brown);
+            opacity: 0.6;
+        }
+
+        .page:nth-child(odd) .page-number { right: 30px; }
+        .page:nth-child(even) .page-number { left: 30px; }
+
+        /* Hard cover effect */
+        .page-cover {
+            background: var(--college-primary) !important;
+            color: var(--college-secondary) !important;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            border: 2px solid var(--college-secondary);
+        }
+
+        .cover-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 2rem;
+            margin-bottom: 1rem;
+            border-bottom: 2px solid var(--college-secondary);
+            padding-bottom: 1rem;
+        }
+
+        .cover-date {
+            font-family: 'Special Elite', monospace;
+            font-size: 1rem;
+        }
+
+        /* Loading State */
+        .loader {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            font-family: 'Special Elite', monospace;
+            color: var(--college-secondary);
+            z-index: 2000;
+        }
+
+        .loader-spinner {
+            width: 50px; height: 50px;
+            border: 3px solid var(--college-secondary);
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .hidden { display: none !important; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .reader-header { flex-direction: column; text-align: center; }
+            #book { width: 100% !important; height: 500px !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="reader-header">
+        <a href="index.html" class="back-link">← Back to Archives</a>
+        
+        <div class="book-info">
+            <div class="book-title" id="bookTitle">Loading...</div>
+            <div class="book-meta" id="bookMeta">Preparing volume...</div>
+        </div>
+        
+        <div class="controls">
+            <button class="control-btn" onclick="flipBook.flipPrev()">← Prev</button>
+            <span style="font-family: 'Special Elite', monospace; color: var(--college-secondary);">
+                Page <input type="number" class="page-input" id="pageInput" value="1" min="1" onchange="goToPage(this.value)"> 
+                of <span id="totalPages">...</span>
+            </span>
+            <button class="control-btn" onclick="flipBook.flipNext()">Next →</button>
+            <a href="#" class="download-btn" id="downloadBtn" download>↓ PDF</a>
+        </div>
+    </header>
+
+    <div class="loader" id="loader">
+        <div class="loader-spinner"></div>
+        <div>Retrieving volume from archives...</div>
+        <div style="font-size: 0.8rem; margin-top: 0.5rem; opacity: 0.7;">Converting pages to book format</div>
+    </div>
+
+    <div class="book-container">
+        <div id="book">
+            <!-- Pages injected here -->
+        </div>
+    </div>
+
+    <script>
+        // Magazine Database (same as index.html)
+        const magazines = [
+            {
+                id: 1,
+                era: '1890s',
+                date: 'October 1894',
+                title: 'The Academic Review',
+                pdfUrl: 'assets/pdfs/mducenter.pdf ',
+                // For demo purposes, if PDF fails, use these content pages
+                content: [
+                    "The autumn of 1894 marks a pivotal moment in our institution's history. As the leaves turn golden upon our ancient quadrangles, we present to you the first edition of what shall become a lasting record of collegiate thought.",
+                    "Within these pages, you shall find discourse upon the Greek classics, observations upon the natural sciences, and poetry that captures the essence of youth in this Victorian age.",
+                    "Professor Abernathy contributes a most compelling argument regarding the integration of modern scientific methods with traditional classical education.",
+                    "We must not, he writes, abandon the wisdom of the ancients in our haste to embrace the new. Rather, let us synthesize the eternal truths of Plato with the empirical rigor of Mr. Darwin.",
+                    "The Debating Society has concluded its season with a spirited discussion on the merits of women's admission to the college. The motion was defeated, though not without vigorous dissent.",
+                    "Our sporting clubs report excellent progress. The rowing crew defeated Harvard on the Charles last month, bringing great honor to our dear alma mater."
+                ]
+            },
+            {
+                id: 2,
+                era: '1920s',
+                date: 'March 1923',
+                title: 'The Jazz Age Gazette',
+                pdfUrl: 'assets/pdfs/1923-jazz.pdf',
+                content: [
+                    "The bells of change ring clear across our campus. Gone are the stiff collars and rigid formalities of our fathers' generation.",
+                    "In their place, we find jazz, liberation, and the electric energy of modernity. This issue explores the controversial introduction of jazz music to our Spring Formal.",
+                    "The Charleston has been observed in the gymnasium after hours. Dean Wainwright is reportedly apoplectic, though we suspect he secretly practices the steps in his chambers.",
+                    "Our correspondent in New York reports on the Harlem Renaissance, suggesting that these artistic movements shall soon influence even our conservative ivied halls.",
+                    "Prohibition has made teetotalers of us all, though the speakeasies of the town draw many students on Saturday nights. Editor's note: We neither confirm nor deny our reporters' presence at such establishments."
+                ]
+            },
+            {
+                id: 3,
+                era: '1940s',
+                date: 'November 1942',
+                title: 'The War Years',
+                pdfUrl: 'assets/pdfs/1942-war.pdf',
+                content: [
+                    "As the world wages war for freedom's sake, our quiet campus feels the tremors of distant thunder.",
+                    "This month, we publish letters from our brave alumni serving in theaters across Europe and the Pacific. Captain Miller writes from North Africa of sandstorms and camaraderie.",
+                    "The campus Victory Garden now supplies over half the vegetables for our dining hall, tended to by students between classes. We have never eaten so many turnips.",
+                    "Rationing has forced the cancellation of the Spring Ball, but the library reports record attendance. Perhaps adversity breeds scholars as well as soldiers.",
+                    "Women now comprise sixty percent of the student body, filling the places left by men departed for service. They have proven formidable in the laboratories and lecture halls."
+                ]
+            },
+            {
+                id: 4,
+                era: '1960s',
+                date: 'May 1968',
+                title: 'The Free Voice',
+                pdfUrl: 'assets/pdfs/1968-free.pdf',
+                content: [
+                    "Power to the people, and power to the students! This special edition captures the zeitgeist of our generation.",
+                    "We question authority. We demand change. We refuse to accept the status quo that our parents blindly inherited.",
+                    "Yesterday, three thousand students occupied the Administration Building, demanding an end to ROTC presence on campus and the immediate divestment from war profiteers.",
+                    "The faculty senate met in emergency session. Professor Steinbaum, usually so conservative, was seen raising a clenched fist in solidarity. The times, they are indeed a-changing.",
+                    "Our poetry section features original verse by students recently returned from the March on Washington. We shall overcome, sings the voices of a new generation."
+                ]
+            }
+        ];
+
+        let flipBook;
+        let currentMagazine;
+
+        // Get ID from URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const id = parseInt(urlParams.get('id'));
+
+        // Initialize
+        currentMagazine = magazines.find(m => m.id === id) || magazines[0];
+        
+        document.getElementById('bookTitle').textContent = currentMagazine.title;
+        document.getElementById('bookMeta').textContent = `${currentMagazine.date} • ${currentMagazine.era}`;
+        document.getElementById('downloadBtn').href = currentMagazine.pdfUrl;
+
+        // Setup PDF.js worker
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        async function loadBook() {
+            const bookContainer = document.getElementById('book');
+            
+            try {
+                // Try to load actual PDF
+                const pdf = await pdfjsLib.getDocument(currentMagazine.pdfUrl).promise;
+                const totalPages = pdf.numPages;
+                document.getElementById('totalPages').textContent = totalPages;
+                
+                // Create pages array
+                const pages = [];
+                
+                // Add cover
+                pages.push(createCoverPage());
+                
+                // Render PDF pages
+                for (let i = 1; i <= totalPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const viewport = page.getViewport({ scale: 1.5 });
+                    
+                    const canvas = document.createElement('canvas');
+                    const context = canvas.getContext('2d');
+                    canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+                    
+                    await page.render({
+                        canvasContext: context,
+                        viewport: viewport
+                    }).promise;
+                    
+                    const pageDiv = document.createElement('div');
+                    pageDiv.className = 'page';
+                    pageDiv.innerHTML = `
+                        <div class="page-content" style="padding: 0;">
+                            <img src="${canvas.toDataURL()}" style="width: 100%; height: 100%; object-fit: contain;">
+                        </div>
+                        <div class="page-number">${i}</div>
+                    `;
+                    pages.push(pageDiv);
+                }
+                
+                // Add back cover
+                pages.push(createBackCover());
+                
+                initializeFlipbook(pages);
+                
+            } catch (error) {
+                console.log('PDF load failed, using fallback content', error);
+                // Fallback to text content simulation
+                const pages = createFallbackPages(currentMagazine.content);
+                initializeFlipbook(pages);
+            }
+            
+            document.getElementById('loader').classList.add('hidden');
+        }
+
+        function createCoverPage() {
+            const div = document.createElement('div');
+            div.className = 'page page-cover';
+            div.innerHTML = `
+                <div class="cover-title">${currentMagazine.title}</div>
+                <div class="cover-date">${currentMagazine.date}</div>
+                <div style="margin-top: 2rem; font-size: 0.8rem; font-family: 'Special Elite', monospace; opacity: 0.8;">
+                    THE COLLEGIATE CHRONICLE<br>ARCHIVES
+                </div>
+            `;
+            return div;
+        }
+
+        function createBackCover() {
+            const div = document.createElement('div');
+            div.className = 'page page-cover';
+            div.style.background = '#1a1a1a !important';
+            div.innerHTML = `
+                <div style="border: 2px solid var(--college-secondary); padding: 2rem;">
+                    <div style="font-family: 'Special Elite'; font-size: 0.8rem;">END OF VOLUME</div>
+                </div>
+            `;
+            return div;
+        }
+
+        function createFallbackPages(contentArray) {
+            const pages = [createCoverPage()];
+            
+            contentArray.forEach((text, idx) => {
+                const page = document.createElement('div');
+                page.className = 'page';
+                page.innerHTML = `
+                    <div class="page-content">
+                        ${idx === 0 ? `<h2 style="font-family: 'Playfair Display'; margin-bottom: 1rem; color: var(--college-primary);">${currentMagazine.title}</h2>` : ''}
+                        <p style="text-indent: 2em; margin-bottom: 1em;">${text}</p>
+                        ${Math.random() > 0.7 ? '<p style="text-indent: 2em; margin-bottom: 1em;">[Illustration: Engraving of campus grounds, circa '+currentMagazine.date.split(' ')[1]+']</p>' : ''}
+                    </div>
+                    <div class="page-number">${idx + 1}</div>
+                `;
+                pages.push(page);
+            });
+            
+            pages.push(createBackCover());
+            return pages;
+        }
+
+        function initializeFlipbook(pageElements) {
+            const book = document.getElementById('book');
+            
+            // Clear and append pages
+            book.innerHTML = '';
+            pageElements.forEach(page => book.appendChild(page));
+            
+            // Initialize PageFlip
+            flipBook = new St.PageFlip(book, {
+                width: 550, // base page width
+                height: 733, // base page height (4:3 ratio)
+                size: "stretch",
+                minWidth: 315,
+                maxWidth: 1000,
+                minHeight: 420,
+                maxHeight: 1350,
+                maxShadowOpacity: 0.5,
+                showCover: true,
+                mobileScrollSupport: false
+            });
+            
+            // Update input on flip
+            flipBook.on('flip', (e) => {
+                const page = e.data;
+                // Account for cover (index 0) being page -1 or 0
+                document.getElementById('pageInput').value = page;
+            });
+            
+            document.getElementById('totalPages').textContent = pageElements.length - 2; // minus covers
+        }
+
+        function goToPage(num) {
+            if (flipBook) {
+                // +1 because index 0 is cover
+                flipBook.turnToPage(parseInt(num));
+            }
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (!flipBook) return;
+            if (e.key === 'ArrowLeft') flipBook.flipPrev();
+            if (e.key === 'ArrowRight') flipBook.flipNext();
+        });
+
+        // Start loading
+        loadBook();
+    </script>
+</body>
+</html>

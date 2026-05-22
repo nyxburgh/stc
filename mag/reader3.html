@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reading Archive | Collegiate Chronicle</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Special+Elite&family=Libre+Baskerville:ital@0;1&display=swap" rel="stylesheet">
+    
+    <!-- Load PDF.js First -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    
+    <!-- PageFlip with fallback check -->
+    <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/page-flip.browser.min.js" 
+        onerror="console.error('PageFlip failed to load'); window.pageFlipFailed = true;"></script>
+
+    <style>
+        :root {
+            --paper-cream: #f4f1e8;
+            --paper-aged: #e8e0d0;
+            --ink-brown: #3d2914;
+            --college-primary: #8b2635;
+            --college-secondary: #c9a961;
+            --leather-dark: #2c1810;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Libre Baskerville', Georgia, serif;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2c1810 100%);
+            min-height: 100vh;
+            color: var(--paper-cream);
+        }
+
+        .reader-header {
+            background: var(--leather-dark);
+            border-bottom: 3px solid var(--college-secondary);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+
+        .back-link {
+            font-family: 'Special Elite', monospace;
+            color: var(--college-secondary);
+            text-decoration: none;
+        }
+
+        .book-info { text-align: center; flex: 1; }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .control-btn {
+            background: transparent;
+            border: 1px solid var(--college-secondary);
+            color: var(--college-secondary);
+            padding: 0.5rem 1rem;
+            font-family: 'Special Elite', monospace;
+            cursor: pointer;
+        }
+
+        .control-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .page-input {
+            width: 60px;
+            text-align: center;
+            font-family: 'Special Elite', monospace;
+            background: var(--paper-cream);
+            border: 1px solid var(--college-secondary);
+            padding: 0.5rem;
+        }
+
+        /* Loading States */
+        .loader {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 2000;
+            background: rgba(44, 24, 16, 0.98);
+            padding: 3rem;
+            border: 2px solid var(--college-secondary);
+            max-width: 90%;
+            width: 400px;
+        }
+
+        .loader-spinner {
+            width: 50px; height: 50px;
+            border: 3px solid var(--college-secondary);
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .progress-bar {
+            width: 100%;
+            height: 4px;
+            background: rgba(201, 169, 97, 0.2);
+            margin-top: 1rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--college-secondary);
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        .error-box {
+            border: 2px solid var(--college-primary);
+            padding: 1.5rem;
+            margin-top: 1rem;
+            color: #ff9999;
+            font-size: 0.85rem;
+        }
+
+        /* 3D Book Container */
+        .book-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: calc(100vh - 100px);
+            padding: 2rem;
+        }
+
+        #book {
+            display: none;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        /* Fallback 2D Viewer */
+        .fallback-reader {
+            display: none;
+            max-width: 900px;
+            margin: 2rem auto;
+            background: var(--paper-cream);
+            min-height: 600px;
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .page-display {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            background: var(--paper-cream);
+        }
+
+        .page-side {
+            flex: 1;
+            padding: 3rem;
+            position: relative;
+            overflow: auto;
+            background: var(--paper-cream);
+            color: var(--ink-brown);
+            border: 1px solid #ccc;
+        }
+
+        .page-side + .page-side {
+            border-left: 2px solid #999;
+        }
+
+        .page-number {
+            position: absolute;
+            bottom: 20px;
+            font-family: 'Special Elite', monospace;
+            font-size: 0.8rem;
+            color: var(--ink-faded);
+        }
+
+        .left-page .page-number { left: 30px; }
+        .right-page .page-number { right: 30px; }
+
+        .nav-controls {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            padding: 1rem;
+            background: var(--leather-dark);
+        }
+
+        /* Page Styles */
+        .page {
+            background: var(--paper-cream);
+            color: var(--ink-brown);
+        }
+
+        .page-cover {
+            background: linear-gradient(135deg, var(--college-primary) 0%, #5a1a22 100%) !important;
+            color: var(--college-secondary) !important;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            font-family: 'Playfair Display', serif;
+        }
+
+        .cover-title {
+            font-size: 2rem;
+            border-bottom: 2px solid var(--college-secondary);
+            padding-bottom: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .pdf-image {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <header class="reader-header">
+        <a href="index.html" class="back-link">← Back to Archives</a>
+        
+        <div class="book-info">
+            <div class="book-title" id="bookTitle" style="font-family: 'Playfair Display'; font-size: 1.5rem;">Loading...</div>
+            <div class="book-meta" id="bookMeta" style="font-family: 'Special Elite'; font-size: 0.8rem; color: var(--college-secondary);">...</div>
+        </div>
+        
+        <div class="controls">
+            <button class="control-btn" id="btnPrev" onclick="prevPage()" disabled>← Prev</button>
+            <span style="font-family: 'Special Elite';">
+                <input type="number" class="page-input" id="pageInput" value="1" min="1" onchange="jumpToPage(this.value)"> 
+                / <span id="totalPages">-</span>
+            </span>
+            <button class="control-btn" id="btnNext" onclick="nextPage()" disabled>Next →</button>
+        </div>
+    </header>
+
+    <!-- Loading Screen -->
+    <div class="loader" id="loader">
+        <div class="loader-spinner"></div>
+        <div style="font-family: 'Playfair Display'; font-size: 1.3rem; margin-bottom: 0.5rem;">Retrieving Archive</div>
+        <div style="font-family: 'Special Elite'; font-size: 0.9rem; color: var(--college-secondary);" id="statusText">Initializing...</div>
+        <div class="progress-bar"><div class="progress-fill" id="progressBar"></div></div>
+        <div id="errorBox"></div>
+    </div>
+
+    <!-- 3D Book Container -->
+    <div class="book-container">
+        <div id="book"></div>
+    </div>
+
+    <!-- Fallback 2D Container -->
+    <div class="fallback-reader" id="fallbackReader">
+        <div class="page-display" id="pageDisplay">
+            <!-- Pages injected here -->
+        </div>
+        <div class="nav-controls">
+            <button class="control-btn" onclick="prevFallbackPage()">← Previous Spread</button>
+            <span style="font-family: 'Special Elite'; color: var(--college-secondary);">
+                Pages <span id="fbLeftPage">-</span> - <span id="fbRightPage">-</span>
+            </span>
+            <button class="control-btn" onclick="nextFallbackPage()">Next Spread →</button>
+        </div>
+    </div>
+
+    <script>
+        // Check if libraries loaded
+        console.log('PageFlip available:', typeof St);
+        console.log('PDF.js available:', typeof pdfjsLib);
+
+        const magazines = [
+            {
+                id: 1,
+                era: '1890s',
+                date: 'October 1894',
+                title: 'The Academic Review',
+                pdfUrl: './assets/pdfs/mducenter.pdf', // Make sure this path is correct from STC/mag/ folder
+                content: [
+                    "The autumn of 1894 marks a pivotal moment in our institution's history...",
+                    "Within these pages, you shall find discourse upon the Greek classics...",
+                    "Professor Abernathy contributes a most compelling argument..."
+                ]
+            },
+            {
+                id: 2,
+                era: '1920s',
+                date: 'March 1923',
+                title: 'The Jazz Age Gazette',
+                pdfUrl: './assets/pdfs/1923-jazz.pdf',
+                content: ["The bells of change ring clear...", "In their place, we find jazz..."]
+            }
+        ];
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const id = parseInt(urlParams.get('id')) || 1;
+        const currentMag = magazines.find(m => m.id === id) || magazines[0];
+
+        document.getElementById('bookTitle').textContent = currentMag.title;
+        document.getElementById('bookMeta').textContent = `${currentMag.date} • ${currentMag.era}`;
+
+        let flipBook = null;
+        let pdfDoc = null;
+        let pages = [];
+        let currentPageIndex = 0;
+        let useFallback = false;
+        let totalPages = 0;
+
+        // Initialize PDF.js
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        async function init() {
+            const status = document.getElementById('statusText');
+            const errorBox = document.getElementById('errorBox');
+            
+            try {
+                // Check if PageFlip loaded
+                if (typeof St === 'undefined') {
+                    console.warn('PageFlip (St) not loaded, using fallback 2D viewer');
+                    useFallback = true;
+                }
+
+                // Load PDF
+                status.textContent = 'Downloading PDF...';
+                
+                const loadingTask = pdfjsLib.getDocument({
+                    url: currentMag.pdfUrl,
+                    cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
+                    cMapPacked: true,
+                    maxImageSize: 1024 * 1024 // Prevent memory issues
+                });
+
+                // Progress tracking
+                loadingTask.onProgress = ({loaded, total}) => {
+                    if (total && total > 0) {
+                        const pct = Math.min((loaded / total) * 100, 100);
+                        document.getElementById('progressBar').style.width = pct + '%';
+                        status.textContent = `Downloading... ${Math.round(pct)}%`;
+                    }
+                };
+
+                pdfDoc = await loadingTask.promise;
+                totalPages = pdfDoc.numPages;
+                
+                console.log(`PDF Loaded: ${totalPages} pages`);
+                document.getElementById('totalPages').textContent = totalPages;
+                status.textContent = `Rendering ${totalPages} pages...`;
+
+                // Render all pages to images
+                pages = await renderAllPages(pdfDoc);
+                
+                // Initialize appropriate viewer
+                if (useFallback) {
+                    initFallbackViewer();
+                } else {
+                    init3DBook();
+                }
+
+                document.getElementById('loader').classList.add('hidden');
+                document.getElementById('btnPrev').disabled = false;
+                document.getElementById('btnNext').disabled = false;
+
+            } catch (err) {
+                console.error('Load error:', err);
+                status.textContent = 'Error loading PDF';
+                errorBox.innerHTML = `
+                    <div class="error-box">
+                        <strong>Error:</strong> ${err.message}<br>
+                        <em>Path tried: ${currentMag.pdfUrl}</em><br><br>
+                        <button onclick="loadTextFallback()" style="padding: 0.5rem; background: var(--college-primary); color: white; border: none; cursor: pointer;">
+                            Load Text Version Instead
+                        </button>
+                    </div>
+                `;
+            }
+        }
+
+        async function renderAllPages(pdf) {
+            const rendered = [];
+            const total = pdf.numPages;
+            
+            for (let i = 1; i <= total; i++) {
+                try {
+                    const page = await pdf.getPage(i);
+                    const scale = 1.2; // Slightly lower quality for performance
+                    const viewport = page.getViewport({ scale });
+                    
+                    // Limit canvas size for memory
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    canvas.width = Math.min(viewport.width, 1200);
+                    canvas.height = Math.min(viewport.height, 1600);
+                    
+                    await page.render({
+                        canvasContext: ctx,
+                        viewport: page.getViewport({ scale: canvas.width / viewport.width })
+                    }).promise;
+                    
+                    rendered.push({
+                        image: canvas.toDataURL('image/jpeg', 0.8),
+                        num: i
+                    });
+                    
+                    // Update progress
+                    const pct = (i / total) * 100;
+                    document.getElementById('progressBar').style.width = pct + '%';
+                    
+                } catch (e) {
+                    console.error(`Page ${i} error:`, e);
+                    rendered.push({ error: true, num: i });
+                }
+            }
+            
+            return rendered;
+        }
+
+        function init3DBook() {
+            const book = document.getElementById('book');
+            book.style.display = 'block';
+            
+            // Build HTML structure for PageFlip
+            const elements = [];
+            
+            // Cover
+            const cover = document.createElement('div');
+            cover.className = 'page page-cover';
+            cover.innerHTML = `<div class="cover-title">${currentMag.title}</div><div>${currentMag.date}</div>`;
+            elements.push(cover);
+            
+            // Content pages
+            pages.forEach(p => {
+                const div = document.createElement('div');
+                div.className = 'page';
+                if (p.image) {
+                    div.innerHTML = `<img src="${p.image}" style="width:100%; height:100%; object-fit:contain;">`;
+                } else {
+                    div.innerHTML = `<div style="padding:40px;">Error loading page ${p.num}</div>`;
+                }
+                elements.push(div);
+            });
+            
+            // Back cover
+            const back = document.createElement('div');
+            back.className = 'page page-cover';
+            back.innerHTML = `<div style="font-size:0.8rem;">End of Archive</div>`;
+            elements.push(back);
+            
+            // Append to DOM
+            elements.forEach(el => book.appendChild(el));
+            
+            // Initialize PageFlip
+            try {
+                flipBook = new St.PageFlip(book, {
+                    width: 550,
+                    height: 733,
+                    size: "stretch",
+                    minWidth: 315,
+                    maxWidth: 1000,
+                    minHeight: 400,
+                    maxHeight: 1400,
+                    maxShadowOpacity: 0.5,
+                    showCover: true,
+                    mobileScrollSupport: false
+                });
+                
+                flipBook.on('flip', (e) => {
+                    currentPageIndex = e.data;
+                    updateUI();
+                });
+                
+            } catch (e) {
+                console.error('PageFlip init failed:', e);
+                book.style.display = 'none';
+                initFallbackViewer();
+            }
+        }
+
+        function initFallbackViewer() {
+            console.log('Initializing 2D fallback viewer');
+            useFallback = true;
+            document.getElementById('fallbackReader').style.display = 'block';
+            
+            // Add cover to pages array if not already there
+            const display = document.getElementById('pageDisplay');
+            display.innerHTML = '';
+            
+            updateFallbackView();
+        }
+
+        function updateFallbackView() {
+            const display = document.getElementById('pageDisplay');
+            const leftNum = document.getElementById('fbLeftPage');
+            const rightNum = document.getElementById('fbRightPage');
+            
+            // Calculate spread (0 is cover, then pairs)
+            let leftIdx, rightIdx;
+            
+            if (currentPageIndex === 0) {
+                // Cover page
+                leftIdx = -1; // Cover
+                rightIdx = 0; // First content
+            } else {
+                leftIdx = (currentPageIndex * 2) - 1;
+                rightIdx = currentPageIndex * 2;
+            }
+            
+            // Build display
+            let html = '';
+            
+            // Left side
+            if (leftIdx === -1) {
+                html += `<div class="page-side left-page page-cover">
+                    <div class="cover-title">${currentMag.title}</div>
+                    <div>${currentMag.date}</div>
+                    <div style="margin-top: 3rem; font-size: 0.8rem;">THE COLLEGIATE CHRONICLE</div>
+                </div>`;
+                leftNum.textContent = 'Cover';
+            } else if (leftIdx < pages.length) {
+                const p = pages[leftIdx];
+                html += `<div class="page-side left-page">
+                    ${p.image ? `<img src="${p.image}" class="pdf-image">` : 'Error'}
+                    <div class="page-number">${p.num}</div>
+                </div>`;
+                leftNum.textContent = p.num;
+            } else {
+                html += `<div class="page-side left-page" style="background: #333;"></div>`;
+                leftNum.textContent = '-';
+            }
+            
+            // Right side
+            if (rightIdx >= pages.length) {
+                html += `<div class="page-side right-page page-cover" style="background: #222 !important;">
+                    <div>End of Volume</div>
+                </div>`;
+                rightNum.textContent = 'End';
+            } else {
+                const p = pages[rightIdx];
+                html += `<div class="page-side right-page">
+                    ${p.image ? `<img src="${p.image}" class="pdf-image">` : 'Error'}
+                    <div class="page-number">${p.num}</div>
+                </div>`;
+                rightNum.textContent = p.num;
+            }
+            
+            display.innerHTML = html;
+        }
+
+        // Navigation functions
+        function prevPage() {
+            if (useFallback) {
+                prevFallbackPage();
+            } else if (flipBook) {
+                flipBook.flipPrev();
+            }
+        }
+
+        function nextPage() {
+            if (useFallback) {
+                nextFallbackPage();
+            } else if (flipBook) {
+                flipBook.flipNext();
+            }
+        }
+
+        function jumpToPage(num) {
+            const n = parseInt(num) - 1;
+            if (useFallback) {
+                currentPageIndex = Math.floor(n / 2) + (n % 2 === 0 && n > 0 ? 1 : 0);
+                updateFallbackView();
+            } else if (flipBook) {
+                flipBook.turnToPage(n);
+            }
+        }
+
+        function prevFallbackPage() {
+            if (currentPageIndex > 0) {
+                currentPageIndex--;
+                updateFallbackView();
+            }
+        }
+
+        function nextFallbackPage() {
+            const maxSpread = Math.ceil(pages.length / 2);
+            if (currentPageIndex < maxSpread) {
+                currentPageIndex++;
+                updateFallbackView();
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('pageInput').value = currentPageIndex + 1;
+        }
+
+        function loadTextFallback() {
+            // Emergency text-only version
+            alert('PDF failed to load. Please check:\n1. File exists at: ' + currentMag.pdfUrl + '\n2. You are using a web server (not file://)\n\nCheck browser console (F12) for exact error.');
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') prevPage();
+            if (e.key === 'ArrowRight') nextPage();
+        });
+
+        // Start
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
